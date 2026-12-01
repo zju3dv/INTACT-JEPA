@@ -27,6 +27,7 @@
 
 ## 最新动态
 
+- **[2026-12-01] 使用 SADL 训练 INTACT。** 如果希望 INTACT 在训练早期就取得更高的控制成功率，同时降低表征坍塌风险，可以按 [SADL 快速入门](https://github.com/zju3dv/SADL#quick-start)训练模型或评测已发布的权重。在[使用 SIGReg 的四任务联合训练对照实验](https://zju3dv.github.io/SADL/#results)中，加入 SADL 后，训练一个 epoch 的 Direct 平均成功率从 **28.2% 提升到 95.6%**（三个训练种子）。
 - **[2026-09-14] 评测与模型更新：** 修复带 Actor 评测中 previous-action 被重复写入历史缓冲的问题。在修正后的因果历史协议下，单任务 E1 INTACT 的 Official Direct Macro SR 为 **95.61 +/- 0.59%**，可选 Guarded A 达到 **96.58 +/- 0.44%**。同时将[无历史 INTACT checkpoint 与结果](https://huggingface.co/INTACT-JEPA/INTACT/tree/main/INTACT-no-previous-action)作为独立消融发布。
 - **[2026-08-06] 代码开源：** 发布训练与评测代码、单任务与共享 Encoder 配置、复现工具和模型文档。
 - **[2026-07-28] 项目发布：** 发布[论文](https://arxiv.org/abs/2607.26056)、[项目主页](https://zju3dv.github.io/INTACT-JEPA/)与项目视频。

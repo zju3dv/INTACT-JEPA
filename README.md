@@ -40,6 +40,7 @@
 
 ## News
 
+- **[2026-12-01] INTACT with SADL.** For stronger control early in training and a lower risk of representation collapse, use the [SADL quick start](https://github.com/zju3dv/SADL#quick-start) to train INTACT or evaluate a released checkpoint. In [matched four-task runs with SIGReg](https://zju3dv.github.io/SADL/#results), adding SADL raised mean Direct success after one epoch from **28.2% to 95.6%** across three training seeds.
 - **[2026-09-14] Evaluation and model update:** Fixed duplicate previous-action insertion during actor-backed evaluation. Under the corrected causal-history protocol, task-specific E1 INTACT reaches **95.61 +/- 0.59%** Official Direct macro SR and **96.58 +/- 0.44%** with optional Guarded A. We also released [history-free INTACT checkpoints and results](https://huggingface.co/INTACT-JEPA/INTACT/tree/main/INTACT-no-previous-action) as a separate ablation.
 - **[2026-08-06] Code release:** Open-sourced training and evaluation code, task-specific and shared-encoder configurations, reproducibility tools, and model documentation.
 - **[2026-07-28] Project release:** Released the [paper](https://arxiv.org/abs/2607.26056), [project page](https://zju3dv.github.io/INTACT-JEPA/), and project film.
