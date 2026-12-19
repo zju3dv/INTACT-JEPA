@@ -6,6 +6,7 @@ source "$ROOT/scripts/fleet_env.sh"
 
 paths=(
   datasets/pusht_expert_train.lance
+  datasets/pusht_expert_train.h5
   datasets/ogbench/cube_single_expert.h5
   datasets/reacher.h5
   datasets/tworoom.h5

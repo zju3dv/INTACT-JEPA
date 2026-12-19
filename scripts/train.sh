@@ -101,6 +101,7 @@ fi
 [[ -n "$OUTPUT_HOME" ]] && export INTACT_OUTPUT_HOME=$OUTPUT_HOME
 source "$ROOT/scripts/fleet_env.sh"
 export STABLEWM_HOME="${INTACT_OUTPUT_HOME:-$STABLEWM_HOME}"
+export CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"
 
 if [[ "$SMOKE" == true ]]; then
   OVERRIDES+=(

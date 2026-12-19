@@ -13,6 +13,7 @@ num_frames: 8
 train_split: 0.9
 init_weights_path: null
 sdpa_backend: math
+deterministic_algorithms: true
 log_interval_steps: 100
 
 model:

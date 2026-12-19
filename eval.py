@@ -323,6 +323,7 @@ def run(cfg: DictConfig):
     world.set_policy(policy)
 
     results_path.mkdir(parents=True, exist_ok=True)
+    save_video = bool(OmegaConf.select(cfg, "eval.save_video", default=True))
 
     start_time = time.time()
     with sdpa_kernel_context(sdpa_backend):
@@ -335,7 +336,7 @@ def run(cfg: DictConfig):
             callables=OmegaConf.to_container(
                 cfg.eval.get("callables"), resolve=True
             ),
-            video=results_path,
+            video=results_path if save_video else None,
         )
     end_time = time.time()
     eval_total_time = end_time - start_time
@@ -410,6 +411,7 @@ def run(cfg: DictConfig):
         "runtime": runtime,
         "runtime_source_sha256": audit_runtime_sources(inference_mode),
         "num_eval": cfg.eval.num_eval,
+        "save_video": save_video,
         "num_samples": OmegaConf.select(cfg, "solver.num_samples", default=None),
         "n_steps": OmegaConf.select(cfg, "solver.n_steps", default=None),
         "topk": OmegaConf.select(cfg, "solver.topk", default=None),

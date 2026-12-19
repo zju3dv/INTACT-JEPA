@@ -177,9 +177,11 @@ class JEPA(nn.Module):
         prediction = self.predict(
             embedding_context, self.action_encoder(action_context)
         )[:, -1:]
+        aligned_history = action_history.clone()
+        aligned_history[:, -1] = action
         return (
             torch.cat([embedding_history, prediction], dim=1),
-            torch.cat([action_history, action[:, None]], dim=1),
+            torch.cat([aligned_history, action[:, None]], dim=1),
         )
 
     def _encode_goal(self, info: dict) -> torch.Tensor:

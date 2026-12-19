@@ -15,6 +15,10 @@ DATASETS = {
     "tworoom": Path("datasets/tworoom.h5"),
 }
 
+EVAL_DATASETS = {
+    "pusht": Path("datasets/pusht_expert_train.h5"),
+}
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -28,6 +32,11 @@ def main() -> int:
         "--task",
         choices=("all", *DATASETS),
         default="all",
+    )
+    parser.add_argument(
+        "--train-only",
+        action="store_true",
+        help="Check training dataset paths only (skip PushT HDF5 evaluation check)",
     )
     args = parser.parse_args()
 
@@ -46,13 +55,17 @@ def main() -> int:
     tasks = DATASETS if args.task == "all" else {args.task: DATASETS[args.task]}
     missing = []
     for task, relative in tasks.items():
-        path = root / relative
-        if path.exists():
-            kind = "directory" if path.is_dir() else "file"
-            print(f"{task}: OK ({kind}) {path}")
-        else:
-            print(f"{task}: MISSING {path}")
-            missing.append(task)
+        checks = [(task, relative)]
+        if not args.train_only and task in EVAL_DATASETS:
+            checks.append((f"{task} (eval)", EVAL_DATASETS[task]))
+        for label, rel_path in checks:
+            path = root / rel_path
+            if path.exists():
+                kind = "directory" if path.is_dir() else "file"
+                print(f"{label}: OK ({kind}) {path}")
+            else:
+                print(f"{label}: MISSING {path}")
+                missing.append(label)
 
     if missing:
         raise SystemExit("Missing datasets: " + ", ".join(missing))

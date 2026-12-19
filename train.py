@@ -423,6 +423,8 @@ def prepare_run_artifacts(cfg, *, training_mode: str = "single_task"):
         "git_commit": current_git_commit(),
         "hostname": socket.gethostname(),
         "sdpa": sdpa_policy_metadata(cfg.sdpa_backend),
+        "deterministic_algorithms": bool(cfg.get("deterministic_algorithms", False)),
+        "deterministic_algorithms_enabled": torch.are_deterministic_algorithms_enabled(),
         "status": "configured",
     }
     (run_dir / "run_metadata.json").write_text(
@@ -455,12 +457,31 @@ def build_trainer(cfg, run_dir, logger):
     )
 
 
+def validate_deterministic_runtime(enabled: bool) -> None:
+    """Require the CUDA determinism contract before CUDA is initialized."""
+    if not enabled:
+        return
+    workspace_config = os.environ.get("CUBLAS_WORKSPACE_CONFIG")
+    if workspace_config not in {":4096:8", ":16:8"}:
+        raise RuntimeError(
+            "deterministic_algorithms=true requires CUBLAS_WORKSPACE_CONFIG "
+            "to be :4096:8 or :16:8 before Python starts; launch with "
+            "scripts/train.sh or export CUBLAS_WORKSPACE_CONFIG=:4096:8"
+        )
+
+
 @hydra.main(
     version_base=None, config_path="./config/train", config_name="intact_goal"
 )
 def run(cfg):
     validate_training_config(cfg)
+    deterministic = bool(cfg.get("deterministic_algorithms", False))
+    validate_deterministic_runtime(deterministic)
     pl.seed_everything(cfg.seed, workers=True)
+    if deterministic:
+        torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
     dataset = build_dataset(cfg)
     train_loader, validation_loader = build_dataloaders(cfg, dataset)
     model = build_model(cfg)

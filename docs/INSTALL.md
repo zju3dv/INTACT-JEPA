@@ -12,7 +12,7 @@ On a minimal Ubuntu machine, install the headless rendering libraries once:
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
-  git ffmpeg zstd libegl1 libgl1 libglfw3 libglew2.2 libosmesa6
+  git curl jq ffmpeg zstd libegl1 libgl1 libglfw3 libglew2.2 libosmesa6
 ```
 
 ## Isolated Python environment
@@ -96,21 +96,24 @@ HDF5 file once:
   --source-format hdf5 --dest-format lance
 ```
 
-The final training layout is:
+The final training and evaluation layout is (keep `pusht_expert_train.h5`
+alongside `pusht_expert_train.lance/`, as training reads Lance while Official
+evaluation reads HDF5 via `swm.data.HDF5Dataset`):
 
 ```text
 $LOCAL_DATASET_DIR/
 └── datasets/
+    ├── pusht_expert_train.h5
     ├── pusht_expert_train.lance/
     ├── ogbench/cube_single_expert.h5
     ├── reacher.h5
     └── tworoom.h5
 ```
 
-The four-task layout measured in the release environment occupies roughly
-230 GB. PushT conversion temporarily needs roughly 45 GB more while both
-formats are present. These figures are planning estimates, not preflight
-checks; verify available space on your filesystem.
+The four-task layout (including both PushT formats for training and evaluation)
+measured in the release environment occupies roughly 275 GB. These figures are
+planning estimates, not preflight checks; verify available space on your
+filesystem.
 
 ## Verification
 
