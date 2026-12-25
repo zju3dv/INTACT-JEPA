@@ -198,8 +198,23 @@ def select_episode_fraction(dataset, fraction: float, seed: int):
     return selected, info
 
 
-def build_episode_split(lengths, seed: int, ratios=(0.8, 0.1, 0.1)):
-    """Build a deterministic train/validation/test split over whole episodes."""
+def demonstration_groups(dataset, column: str) -> np.ndarray:
+    """Number the demonstration behind each episode.
+
+    Replays of one demonstration start in exactly the same state, so the first
+    row of ``column`` identifies it.
+    """
+    first = np.asarray(dataset.get_col_data(column))[np.asarray(dataset.offsets)]
+    _, groups = np.unique(first, axis=0, return_inverse=True)
+    return groups.reshape(-1).astype(np.int64)
+
+
+def build_episode_split(lengths, seed: int, ratios=(0.8, 0.1, 0.1), groups=None):
+    """Build a deterministic train/validation/test split over whole episodes.
+
+    Episodes that share a number in ``groups`` stay on one side, and the ratios
+    then count groups. Without it, every episode is a group of its own.
+    """
     lengths = np.asarray(lengths, dtype=np.int64)
     ratios = np.asarray(ratios, dtype=np.float64)
     if lengths.ndim != 1 or lengths.size == 0:
@@ -208,13 +223,22 @@ def build_episode_split(lengths, seed: int, ratios=(0.8, 0.1, 0.1)):
         raise ValueError(f"split ratios must contain three positive values, got {ratios}")
     ratios = ratios / ratios.sum()
 
-    ordered = np.random.default_rng(seed).permutation(lengths.size).astype(np.int64)
-    train_end = int(np.floor(lengths.size * ratios[0]))
-    val_end = train_end + int(np.floor(lengths.size * ratios[1]))
+    if groups is None:
+        groups = np.arange(lengths.size)
+    elif np.shape(groups) != lengths.shape:
+        raise ValueError("groups needs one number per episode")
+    names, group_of = np.unique(groups, return_inverse=True)
+
+    ordered = np.random.default_rng(seed).permutation(names.size)
+    train_end = int(np.floor(names.size * ratios[0]))
+    val_end = train_end + int(np.floor(names.size * ratios[1]))
     splits = {
-        "train": np.sort(ordered[:train_end]),
-        "val": np.sort(ordered[train_end:val_end]),
-        "test": np.sort(ordered[val_end:]),
+        name: np.flatnonzero(np.isin(group_of, chosen)).astype(np.int64)
+        for name, chosen in (
+            ("train", ordered[:train_end]),
+            ("val", ordered[train_end:val_end]),
+            ("test", ordered[val_end:]),
+        )
     }
     if any(values.size == 0 for values in splits.values()):
         raise ValueError(
@@ -233,10 +257,15 @@ def make_episode_split_manifest(
     dataset_name: str,
     seed: int,
     ratios=(0.8, 0.1, 0.1),
+    group_column: str | None = None,
 ):
-    """Create a serializable manifest tied to the dataset episode structure."""
+    """Create a serializable manifest tied to the dataset episode structure.
+
+    With ``group_column``, replays of one demonstration stay on one side.
+    """
     lengths = np.asarray(dataset.lengths, dtype=np.int64)
-    splits = build_episode_split(lengths, seed=seed, ratios=ratios)
+    groups = demonstration_groups(dataset, group_column) if group_column else None
+    splits = build_episode_split(lengths, seed=seed, ratios=ratios, groups=groups)
     normalized_ratios = np.asarray(ratios, dtype=np.float64)
     normalized_ratios = normalized_ratios / normalized_ratios.sum()
     return {
@@ -250,6 +279,8 @@ def make_episode_split_manifest(
         },
         "num_episodes": int(lengths.size),
         "episode_lengths_sha256": _int64_sha256(lengths),
+        "group_column": group_column,
+        "episode_groups": None if groups is None else groups.tolist(),
         "splits": {
             name: [int(value) for value in values]
             for name, values in splits.items()
@@ -294,6 +325,15 @@ def load_episode_split_manifest(path, dataset=None):
     expected = np.arange(int(manifest["num_episodes"]), dtype=np.int64)
     if combined.size != expected.size or not np.array_equal(np.sort(combined), expected):
         raise ValueError("episode split manifest is not a disjoint full partition")
+
+    if manifest.get("episode_groups") is not None:
+        groups = np.asarray(manifest["episode_groups"], dtype=np.int64)
+        for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
+            shared = np.intersect1d(groups[split_arrays[left]], groups[split_arrays[right]])
+            if shared.size:
+                raise ValueError(
+                    f"{shared.size} demonstrations are in both {left} and {right}"
+                )
 
     if dataset is not None:
         lengths = np.asarray(dataset.lengths, dtype=np.int64)

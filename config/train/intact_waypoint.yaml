@@ -11,6 +11,8 @@ embed_dim: 192
 history_size: 3
 num_frames: 8
 train_split: 0.9
+# Path of an episode split. Replaces train_split. See docs/REPRODUCIBILITY.md.
+episode_manifest: null
 init_weights_path: null
 sdpa_backend: math
 deterministic_algorithms: true
