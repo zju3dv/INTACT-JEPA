@@ -11,6 +11,7 @@ from pathlib import Path
 
 import hydra
 import lightning as pl
+import numpy as np
 import stable_pretraining as spt
 import stable_worldmodel as swm
 import torch
@@ -31,6 +32,7 @@ from utils import (
     get_column_normalizer,
     get_column_stats,
     get_img_preprocessor,
+    load_episode_split_manifest,
 )
 
 
@@ -281,6 +283,18 @@ def validate_training_config(cfg) -> None:
         raise ValueError("Training loss weights must be non-negative")
 
 
+def episode_splits(cfg, dataset):
+    """Return the splits of ``cfg.episode_manifest``, or None when it is unset."""
+    path = cfg.get("episode_manifest")
+    return load_episode_split_manifest(path, dataset=dataset)["split_arrays"] if path else None
+
+
+def training_episodes(cfg, dataset):
+    """Episodes that training may read, or None for all of them."""
+    splits = episode_splits(cfg, dataset)
+    return None if splits is None else splits["train"]
+
+
 def build_dataset(cfg):
     dataset_cfg = OmegaConf.to_container(cfg.data.dataset, resolve=True)
     dataset_name = dataset_cfg.pop("name")
@@ -289,7 +303,9 @@ def build_dataset(cfg):
         dataset_name, transform=None, cache_dir=cache_dir, **dataset_cfg
     )
 
-    action_mean, action_std = get_column_stats(dataset, "action")
+    action_mean, action_std = get_column_stats(
+        dataset, "action", training_episodes(cfg, dataset)
+    )
     transforms = [get_img_preprocessor("pixels", "pixels", img_size=cfg.img_size)]
     transforms.append(
         get_column_normalizer(
@@ -313,11 +329,21 @@ def build_dataset(cfg):
 def build_dataloaders(cfg, dataset):
     """Create deterministic train/validation loaders for one task."""
     generator = torch.Generator().manual_seed(cfg.seed)
-    train_set, validation_set = spt.data.random_split(
-        dataset,
-        lengths=[cfg.train_split, 1 - cfg.train_split],
-        generator=generator,
-    )
+    splits = episode_splits(cfg, dataset)
+    if splits is None:
+        train_set, validation_set = spt.data.random_split(
+            dataset,
+            lengths=[cfg.train_split, 1 - cfg.train_split],
+            generator=generator,
+        )
+    else:
+        episode_of_clip = np.asarray([episode for episode, _ in dataset.clip_indices])
+        train_set, validation_set = (
+            torch.utils.data.Subset(
+                dataset, np.flatnonzero(np.isin(episode_of_clip, splits[name])).tolist()
+            )
+            for name in ("train", "val")
+        )
     train_loader = torch.utils.data.DataLoader(
         train_set,
         **cfg.loader,
@@ -402,6 +428,7 @@ def prepare_run_artifacts(cfg, *, training_mode: str = "single_task"):
         "seed": int(cfg.seed),
         "task": str(cfg.data.task_name),
         "dataset": str(cfg.data.dataset.name),
+        "episode_manifest": cfg.get("episode_manifest"),
         "action_dim": int(cfg.model.intent_actor.action_dim),
         "num_frames": int(cfg.num_frames),
         "history_size": int(cfg.history_size),

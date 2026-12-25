@@ -58,6 +58,28 @@ latency.
 6. Label post-selection studies and historical pilots; do not mix them into
    controlled objective rankings.
 
+## Held-Out Demonstrations
+
+The official tasks start and end on recorded training episodes. To test on
+demonstrations that a model has not seen, hold out demonstrations, not
+episodes. PushT has 18,685 episodes, but they are 185 demonstrations with 101
+noisy replays each. Splitting it episode by episode leaves about 80 replays of
+every test episode in training.
+
+```bash
+"$INTACT_PYTHON" scripts/make_episode_split.py \
+  pusht_expert_train.lance splits/pusht_demonstrations_s0.json --seed 0
+bash scripts/train.sh goal pusht --run-name intact_goal_pusht_heldout_s3072 \
+  episode_manifest="$PWD/splits/pusht_demonstrations_s0.json"
+bash scripts/eval.sh direct pusht \
+  intact_goal_pusht_heldout_s3072/weights_epoch_1.pt 42 100 \
+  eval.episode_manifest="$PWD/splits/pusht_demonstrations_s0.json"
+```
+
+The split has 148 demonstrations for training, 18 for validation and 19 for
+testing. Tasks from one demonstration are not independent, so average within
+demonstrations first, and use several split seeds.
+
 ## Release Gates
 
 Before a configuration or checkpoint is published, verify:
